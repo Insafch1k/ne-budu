@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { useHabitTracker } from './hooks/useHabitTracker';
+import { LoginScreen } from './components/LoginScreen';
 import { StreakCounter } from './components/StreakCounter';
 import { TrackerButton } from './components/TrackerButton';
 import { HeatCalendar } from './components/HeatCalendar';
@@ -6,6 +8,9 @@ import { StatsCards } from './components/StatsCards';
 import { ShareButton } from './components/ShareButton';
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
+
   const {
     dates,
     savingsAmount,
@@ -15,6 +20,52 @@ function App() {
     updateSavings,
     isTodayMarked,
   } = useHabitTracker();
+
+  useEffect(() => {
+    // Проверяем аутентификацию при загрузке
+    const checkAuth = () => {
+      const authStatus = localStorage.getItem('isAuthenticated');
+      const authTimestamp = localStorage.getItem('authTimestamp');
+      
+      // Проверяем, не истекла ли сессия (24 часа)
+      if (authStatus === 'true' && authTimestamp) {
+        const timestamp = parseInt(authTimestamp, 10);
+        const hoursSinceAuth = (Date.now() - timestamp) / (1000 * 60 * 60);
+        
+        if (hoursSinceAuth < 24) {
+          setIsAuthenticated(true);
+        } else {
+          localStorage.removeItem('isAuthenticated');
+          localStorage.removeItem('authTimestamp');
+        }
+      }
+      
+      setIsChecking(false);
+    };
+
+    checkAuth();
+  }, []);
+
+  const handleLogin = async () => {
+    setIsAuthenticated(true);
+    // Включаем синхронизацию после входа
+    const { storage } = await import('./lib/localStorage');
+    storage.enableSync();
+  };
+
+  // Показываем экран загрузки
+  if (isChecking) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="text-white text-xl">Загрузка...</div>
+      </div>
+    );
+  }
+
+  // Показываем экран входа, если не авторизован
+  if (!isAuthenticated) {
+    return <LoginScreen onLogin={handleLogin} />;
+  }
 
   // Service Worker регистрируется автоматически через vite-plugin-pwa
 

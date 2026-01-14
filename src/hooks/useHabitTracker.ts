@@ -23,14 +23,34 @@ export const useHabitTracker = () => {
     thisMonthPercent: 0,
   });
 
-  const loadData = useCallback(() => {
-    const data = storage.getAllData();
+  const loadData = useCallback(async () => {
+    const data = await storage.getAllData();
     setDates(data.dates);
     setSavingsAmount(data.savingsAmount);
   }, []);
 
   useEffect(() => {
     loadData();
+    
+    // Подписка на изменения Firebase для синхронизации в реальном времени
+    let unsubscribe: (() => void) | null = null;
+    
+    if (storage.isSyncEnabled()) {
+      import('../lib/firebase').then(({ firebaseSync }) => {
+        unsubscribe = firebaseSync.subscribe((syncData) => {
+          if (syncData) {
+            setDates(syncData.dates);
+            setSavingsAmount(syncData.savingsAmount);
+          }
+        });
+      });
+    }
+    
+    return () => {
+      if (unsubscribe) {
+        unsubscribe();
+      }
+    };
   }, [loadData]);
 
   const calculateStreak = useCallback((datesList: string[]): number => {
@@ -123,24 +143,24 @@ export const useHabitTracker = () => {
     });
   }, [dates, calculateStreak, calculateLongestStreak, calculateMonthStats]);
 
-  const markToday = useCallback(() => {
+  const markToday = useCallback(async () => {
     const today = format(new Date(), 'yyyy-MM-dd');
     if (!dates.includes(today)) {
-      storage.saveDate(today);
-      loadData();
+      await storage.saveDate(today);
+      await loadData();
     }
   }, [dates, loadData]);
 
-  const unmarkToday = useCallback(() => {
+  const unmarkToday = useCallback(async () => {
     const today = format(new Date(), 'yyyy-MM-dd');
     if (dates.includes(today)) {
-      storage.removeDate(today);
-      loadData();
+      await storage.removeDate(today);
+      await loadData();
     }
   }, [dates, loadData]);
 
-  const updateSavings = useCallback((amount: number) => {
-    storage.setSavingsAmount(amount);
+  const updateSavings = useCallback(async (amount: number) => {
+    await storage.setSavingsAmount(amount);
     setSavingsAmount(amount);
   }, []);
 
